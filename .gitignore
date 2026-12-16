@@ -1,0 +1,8 @@
+target/
+corpora/
+fixtures/data/
+native/out/
+native/work/
+results*.json
+dependency-reduced-pom.xml
+.venv/
