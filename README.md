@@ -3,7 +3,7 @@
 A JMH benchmark of single-threaded Snappy decompression (heap array to heap array) on real Parquet pages and on Snappy's own test files. It compares:
 
 - **snappy-java** (xerial) as released, whose bundled Linux x86-64 library is built with GCC 4.8.3 ([xerial/snappy-java#785](https://github.com/xerial/snappy-java/issues/785));
-- **the same Snappy 1.1.10 built with a current GCC and a current clang**, called through FFM;
+- **the same Snappy 1.1.10 built with a current GCC and a current clang**, behind a one-function shim called through FFM. This is Snappy itself, not snappy-java's JNI library rebuilt (see [Contenders](#contenders));
 - **two pure-Java decompressors:** one that needs no JVM flags, and one that uses the incubating Vector API.
 
 It came out of work on [Hardwood](https://github.com/hardwood-hq/hardwood), a Parquet reader for Java, whose Snappy pages currently go through snappy-java.
@@ -32,10 +32,12 @@ The native columns are GCC 16.2.1 and clang 23.1.6. The raw JMH output is in [re
 | name | what it is |
 |---|---|
 | `snappy-java` | `Snappy.uncompress(byte[], …)` from snappy-java 1.1.10.12, JNI into the library it bundles for this platform |
-| `native-gcc`, `native-clang` | Snappy 1.1.10 built by [`native/build.sh`](native/build.sh) with `-O2` and called through FFM with `Linker.Option.critical`, straight on the heap arrays |
+| `native-gcc`, `native-clang` | Snappy 1.1.10's own sources, the version snappy-java 1.1.10.x bundles, built by [`native/build.sh`](native/build.sh) with `-O2` and CMake's default configuration. A one-function shim ([`native/hwsnappy.cc`](native/hwsnappy.cc)) is called through FFM with `Linker.Option.critical`, straight on the heap arrays |
 | `java-plain` | [`PlainJavaDecompressor`](src/main/java/dev/morling/snappybench/PlainJavaDecompressor.java): one element at a time, fixed 8/16-byte moves for short elements, the next element's position computed by arithmetic, a fully checked general path for the rest. No flags needed |
 | `java-vector` | [`VectorJavaDecompressor`](src/main/java/dev/morling/snappybench/VectorJavaDecompressor.java), decoding into an array of exactly the uncompressed size (its output is copied there from an internal buffer) |
 | `java-vector-roomy` | the same, decoding into an array with room for the compressed input as well, which saves that copy |
+
+The native contenders are not snappy-java's library rebuilt. They skip its JNI wrapper and use CMake's configuration rather than xerial's checked-in `config.h`; on aarch64 that means NEON on where snappy-java has it off. The decompression code is the same, and on x86-64 the call path makes little difference. Built with GCC 16 and clang 23 and called through its own JNI path on the same machine, snappy-java's real library decoded midjourney at 2.21–2.42 and 2.91–3.01 GB/s, against 2.43 and 2.88 here. To measure a rebuilt snappy-java directly, build its native library with its own Makefile and point the `snappy-java` contender at it with `-Dorg.xerial.snappy.lib.path=<dir> -Dorg.xerial.snappy.lib.name=libsnappyjava.so` (passed to JMH with `-jvmArgsAppend`).
 
 `java-vector` makes two passes over each block:
 1. **A SIMD pass** computes, for every input byte, how far the next element would be if one started there.
