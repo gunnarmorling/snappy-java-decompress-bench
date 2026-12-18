@@ -9,11 +9,21 @@ public final class Decompressors {
     /// @param vectorWidth bytes moved per element by the Vector API decompressor, 16 or 32
     public static Decompressor create(String name, int vectorWidth) {
         return switch (name) {
-            case "snappy-java" -> new SnappyJavaDecompressor();
-            case "native-gcc" -> new NativeDecompressor("gcc");
+            case "snappy-java", "snappy-java-gcc", "snappy-java-clang" -> new SnappyJavaDecompressor();
             case "native-clang" -> new NativeDecompressor("clang");
-            case "java-plain" -> new PlainJavaDecompressor();            case "java-vector", "java-vector-roomy" -> new VectorJavaDecompressor(vectorWidth);
+            case "java-plain" -> new PlainJavaDecompressor();
+            case "java-vector", "java-vector-roomy" -> new VectorJavaDecompressor(vectorWidth);
             default -> throw new IllegalArgumentException("unknown decompressor " + name);
+        };
+    }
+
+    /// The build of snappy-java's library a contender runs on: `gcc` or `clang` for a rebuilt one, `null`
+    /// for the library snappy-java bundles (and for contenders that don't use snappy-java).
+    public static String snappyJavaBuild(String name) {
+        return switch (name) {
+            case "snappy-java-gcc" -> "gcc";
+            case "snappy-java-clang" -> "clang";
+            default -> null;
         };
     }
 

@@ -8,8 +8,9 @@ cd "$(dirname "$0")"
 corpora=$(cd corpora && ls -d */ | tr -d / | paste -sd, -)
 decs=snappy-java
 for n in gcc clang; do
-  if ls native/out/libsnappy-$n.* >/dev/null 2>&1; then decs=$decs,native-$n; fi
+  if [ -f native/out/snappy-java-$n/libsnappyjava.so ]; then decs=$decs,snappy-java-$n; fi
 done
+if ls native/out/libsnappy-clang.* >/dev/null 2>&1; then decs=$decs,native-clang; fi
 decs=$decs,java-plain,java-vector,java-vector-roomy
 defaults=()
 [[ " $* " == *" corpus="* ]] || defaults+=(-p corpus="$corpora")

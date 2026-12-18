@@ -3,7 +3,8 @@
 Usage: table.py results.json corpora-dir"""
 import json, os, sys
 
-ORDER = ["snappy-java", "native-gcc", "native-clang", "java-plain", "java-vector", "java-vector-roomy"]
+ORDER = ["snappy-java", "snappy-java-gcc", "snappy-java-clang", "native-clang", "java-plain", "java-vector",
+         "java-vector-roomy"]
 CORPORA = ["midjourney", "taxi", "urls", "html", "geo"]
 
 def size(corpora, name):

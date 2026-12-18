@@ -4,7 +4,8 @@ import java.io.IOException;
 
 import org.xerial.snappy.Snappy;
 
-/// snappy-java (xerial) through JNI: the native library it bundles for this platform.
+/// snappy-java (xerial) through JNI: the native library it bundles for this platform, or a rebuilt one
+/// ([SnappyJavaLibrary]).
 public final class SnappyJavaDecompressor implements Decompressor {
 
     @Override

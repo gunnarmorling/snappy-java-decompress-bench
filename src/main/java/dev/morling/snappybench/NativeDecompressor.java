@@ -14,13 +14,14 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-/// Snappy built locally by `native/build.sh` (GCC or clang), called through FFM straight on the heap
-/// arrays (`Linker.Option.critical`), so no copy and no JNI.
+/// The Snappy object files of `native/build.sh`'s clang build of snappy-java, linked with a one-function
+/// shim instead of snappy-java's JNI code, called through FFM straight on the heap arrays
+/// (`Linker.Option.critical`): no snappy-java, no JNI and no copy.
 public final class NativeDecompressor implements Decompressor {
 
     private final MethodHandle decompress;
 
-    /// @param name `gcc` or `clang`; loads `native/out/libsnappy-<name>.so` (`.dylib` on macOS),
+    /// @param name the build to load, `clang`; loads `native/out/libsnappy-<name>.so` (`.dylib` on macOS),
     ///     or the directory given by the `snappybench.native.dir` system property
     public NativeDecompressor(String name) {
         Path dir = Path.of(System.getProperty("snappybench.native.dir", "native/out"));

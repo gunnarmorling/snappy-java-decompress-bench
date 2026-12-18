@@ -3,7 +3,8 @@
 A JMH benchmark of single-threaded Snappy decompression (heap array to heap array) on real Parquet pages and on Snappy's own test files. It compares:
 
 - **snappy-java** (xerial) as released, whose bundled Linux x86-64 library is built with GCC 4.8.3 ([xerial/snappy-java#785](https://github.com/xerial/snappy-java/issues/785));
-- **the same Snappy 1.1.10 built with a current GCC and a current clang**, behind a one-function shim called through FFM. This is Snappy itself, not snappy-java's JNI library rebuilt (see [Contenders](#contenders));
+- **snappy-java with its library rebuilt by a current GCC and a current clang.** Sources, Makefile, compiler flags and glibc requirement are snappy-java's; only the compiler is new (see [Contenders](#contenders));
+- **the same Snappy machine code called through FFM** instead of snappy-java's JNI wrapper;
 - **two pure-Java decompressors:** one that needs no JVM flags, and one that uses the incubating Vector API.
 
 It came out of work on [Hardwood](https://github.com/hardwood-hq/hardwood), a Parquet reader for Java, whose Snappy pages currently go through snappy-java.
@@ -32,12 +33,13 @@ The native columns are GCC 16.2.1 and clang 23.1.6. The raw JMH output is in [re
 | name | what it is |
 |---|---|
 | `snappy-java` | `Snappy.uncompress(byte[], …)` from snappy-java 1.1.10.12, JNI into the library it bundles for this platform |
-| `native-gcc`, `native-clang` | Snappy 1.1.10's own sources, the version snappy-java 1.1.10.x bundles, built by [`native/build.sh`](native/build.sh) with `-O2` and CMake's default configuration. A one-function shim ([`native/hwsnappy.cc`](native/hwsnappy.cc)) is called through FFM with `Linker.Option.critical`, straight on the heap arrays |
+| `snappy-java-gcc`, `snappy-java-clang` | the same calls, with snappy-java's library replaced (`-Dorg.xerial.snappy.lib.path`) by one that [`native/build.sh`](native/build.sh) builds from snappy-java's v1.1.10.12 sources with GCC or clang. The benchmark fails unless the JVM has mapped the rebuilt library |
+| `native-clang` | the Snappy object files of the `snappy-java-clang` build, linked with a one-function shim ([`native/hwsnappy.cc`](native/hwsnappy.cc)) instead of snappy-java's JNI code, and called through FFM with `Linker.Option.critical`, straight on the heap arrays |
 | `java-plain` | [`PlainJavaDecompressor`](src/main/java/dev/morling/snappybench/PlainJavaDecompressor.java): one element at a time, fixed 8/16-byte moves for short elements, the next element's position computed by arithmetic, a fully checked general path for the rest. No flags needed |
 | `java-vector` | [`VectorJavaDecompressor`](src/main/java/dev/morling/snappybench/VectorJavaDecompressor.java), decoding into an array of exactly the uncompressed size (its output is copied there from an internal buffer) |
 | `java-vector-roomy` | the same, decoding into an array with room for the compressed input as well, which saves that copy |
 
-The native contenders are not snappy-java's library rebuilt. They skip its JNI wrapper and use CMake's configuration rather than xerial's checked-in `config.h`; on aarch64 that means NEON on where snappy-java has it off. The decompression code is the same, and on x86-64 the call path makes little difference. Built with GCC 16 and clang 23 and called through its own JNI path on the same machine, snappy-java's real library decoded midjourney at 2.21–2.42 and 2.91–3.01 GB/s, against 2.43 and 2.88 here. To measure a rebuilt snappy-java directly, build its native library with its own Makefile and point the `snappy-java` contender at it with `-Dorg.xerial.snappy.lib.path=<dir> -Dorg.xerial.snappy.lib.name=libsnappyjava.so` (passed to JMH with `-jvmArgsAppend`).
+The rebuilt libraries change only the compiler. They are built with snappy-java's own Makefile (`make native-nocmake`, its Linux x86-64 target) from its sources, with its compiler flags (`-O2 -fPIC -fvisibility=hidden -std=c++11`) and its checked-in `config.h`. They compile against the glibc 2.17 and the GCC 10 C++ runtime of the manylinux2014 image, linked statically as snappy-java links its own, so like a manylinux2014 build of snappy-java they need only libc and libm, glibc 2.14 or later. `native-clang`'s shim is compiled, linked and stripped with the same commands. The build script fails if a library needs more.
 
 `java-vector` makes two passes over each block:
 1. **A SIMD pass** computes, for every input byte, how far the next element would be if one started there.
@@ -63,13 +65,13 @@ Prerequisites: JDK 25 (`java` on the `PATH`), Python 3.10–3.14 (PyArrow 24.0.0
 fixtures/fetch.sh                                  # or: fixtures/fetch.sh testdata   (1 MB only)
 python3 -m venv .venv && .venv/bin/pip install -r fixtures/requirements.txt
 PYTHON=.venv/bin/python fixtures/make_corpora.sh   # builds the jar too
-native/build.sh                                    # optional: libsnappy-gcc/clang in native/out
-./run.sh                                           # about 5 minutes for all 30 combinations
+native/build.sh                                    # optional, Linux x86-64: the rebuilt and FFM libraries
+./run.sh                                           # about 6 minutes for all 35 combinations
 ```
 
-- **`run.sh`** runs every decompressor available (the native ones only once built) on every corpus that exists, then prints the table above from `results.json`. Extra arguments go to JMH: `./run.sh -p corpus=taxi,urls`, `./run.sh -p decompressor=java-vector -p vectorWidth=32`, `./run.sh -prof perfnorm`.
-- **`native/build.sh`** builds in a Fedora 45 container, and the libraries it produces need only libc, libm and libgcc_s: glibc 2.14 or later on x86-64, 2.17 on aarch64. On a Mac, use `native/build.sh local`, which builds with the host's compilers and CMake (`GXX` and `CLANGXX` select them); the container route produces Linux libraries the macOS JVM can't load.
-- **`./mvnw test`** runs the fuzz test: 1,500 random blocks of five kinds, plus 30,000 corrupted or truncated ones, against snappy-java. Before timing anything, the benchmark itself checks every decompressor's output against snappy-java's.
+- **`run.sh`** runs every decompressor available (the rebuilt and native ones only once built) on every corpus that exists, then prints the table above from `results.json`. Extra arguments go to JMH: `./run.sh -p corpus=taxi,urls`, `./run.sh -p decompressor=java-vector -p vectorWidth=32`, `./run.sh -prof perfnorm`.
+- **`native/build.sh`** compiles in a Fedora 45 container, against glibc and a C++ runtime it extracts from the manylinux2014 image (`dockcross/manylinux2014-x64`, pinned). Linux x86-64 only; elsewhere, `run.sh` runs the contenders that need no native build.
+- **`./mvnw test`** runs the fuzz test: 1,500 random blocks of five kinds, plus 30,000 corrupted or truncated ones, against snappy-java. Before timing anything, the benchmark itself checks every decompressor's output against snappy-java's, or against `java-plain`'s for the rebuilt-library contenders: one JVM can load only one snappy-java library.
 
 Each JMH configuration is one fork with 4 warm-up and 5 measurement iterations of one second. That was enough for C2 to settle every contender on the machine above.
 
