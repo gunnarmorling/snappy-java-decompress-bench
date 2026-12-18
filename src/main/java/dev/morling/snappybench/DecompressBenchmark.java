@@ -33,8 +33,8 @@ public class DecompressBenchmark {
     @Param({ "midjourney", "taxi", "urls", "html", "geo" })
     public String corpus;
 
-    @Param({ "snappy-java", "snappy-java-gcc", "snappy-java-clang", "native-clang", "java-plain", "java-vector",
-            "java-vector-roomy" })
+    @Param({ "snappy-java", "snappy-java-gcc", "snappy-java-clang", "native-clang", "aircompressor", "java-plain",
+            "java-vector", "java-vector-roomy" })
     public String decompressor;
 
     @Param("16")

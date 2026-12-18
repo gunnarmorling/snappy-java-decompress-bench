@@ -12,6 +12,7 @@ public final class Decompressors {
             case "snappy-java", "snappy-java-gcc", "snappy-java-clang" -> new SnappyJavaDecompressor();
             case "native-clang" -> new NativeDecompressor("clang");
             case "java-plain" -> new PlainJavaDecompressor();
+            case "aircompressor" -> new AircompressorDecompressor();
             case "java-vector", "java-vector-roomy" -> new VectorJavaDecompressor(vectorWidth);
             default -> throw new IllegalArgumentException("unknown decompressor " + name);
         };

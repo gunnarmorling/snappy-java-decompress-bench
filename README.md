@@ -5,7 +5,7 @@ A JMH benchmark of single-threaded Snappy decompression (heap array to heap arra
 - **snappy-java** (xerial) as released, whose bundled Linux x86-64 library is built with GCC 4.8.3 ([xerial/snappy-java#785](https://github.com/xerial/snappy-java/issues/785));
 - **snappy-java with its library rebuilt by a current GCC and a current clang.** Sources, Makefile, compiler flags and glibc requirement are snappy-java's; only the compiler is new (see [Contenders](#contenders));
 - **the same Snappy machine code called through FFM** instead of snappy-java's JNI wrapper;
-- **two pure-Java decompressors:** one that needs no JVM flags, and one that uses the incubating Vector API.
+- **three pure-Java decompressors:** aircompressor's, and two from this repository, one that needs no JVM flags and one that uses the incubating Vector API.
 
 It came out of work on [Hardwood](https://github.com/hardwood-hq/hardwood), a Parquet reader for Java, whose Snappy pages currently go through snappy-java.
 
@@ -35,6 +35,7 @@ The native columns are GCC 16.2.1 and clang 23.1.6. The raw JMH output is in [re
 | `snappy-java` | `Snappy.uncompress(byte[], …)` from snappy-java 1.1.10.12, JNI into the library it bundles for this platform |
 | `snappy-java-gcc`, `snappy-java-clang` | the same calls, with snappy-java's library replaced (`-Dorg.xerial.snappy.lib.path`) by one that [`native/build.sh`](native/build.sh) builds from snappy-java's v1.1.10.12 sources with GCC or clang. The benchmark fails unless the JVM has mapped the rebuilt library |
 | `native-clang` | the Snappy object files of the `snappy-java-clang` build, linked with a one-function shim ([`native/hwsnappy.cc`](native/hwsnappy.cc)) instead of snappy-java's JNI code, and called through FFM with `Linker.Option.critical`, straight on the heap arrays |
+| `aircompressor` | `SnappyJavaDecompressor` from aircompressor 3.17 (`io.airlift:aircompressor-v3`), its pure-Java decoder, which reads and writes through `sun.misc.Unsafe` |
 | `java-plain` | [`PlainJavaDecompressor`](src/main/java/dev/morling/snappybench/PlainJavaDecompressor.java): one element at a time, fixed 8/16-byte moves for short elements, the next element's position computed by arithmetic, a fully checked general path for the rest. No flags needed |
 | `java-vector` | [`VectorJavaDecompressor`](src/main/java/dev/morling/snappybench/VectorJavaDecompressor.java), decoding into an array of exactly the uncompressed size (its output is copied there from an internal buffer) |
 | `java-vector-roomy` | the same, decoding into an array with room for the compressed input as well, which saves that copy |
@@ -66,7 +67,7 @@ fixtures/fetch.sh                                  # or: fixtures/fetch.sh testd
 python3 -m venv .venv && .venv/bin/pip install -r fixtures/requirements.txt
 PYTHON=.venv/bin/python fixtures/make_corpora.sh   # builds the jar too
 native/build.sh                                    # optional, Linux x86-64: the rebuilt and FFM libraries
-./run.sh                                           # about 6 minutes for all 35 combinations
+./run.sh                                           # about 7 minutes for all 40 combinations
 ```
 
 - **`run.sh`** runs every decompressor available (the rebuilt and native ones only once built) on every corpus that exists, then prints the table above from `results.json`. Extra arguments go to JMH: `./run.sh -p corpus=taxi,urls`, `./run.sh -p decompressor=java-vector -p vectorWidth=32`, `./run.sh -prof perfnorm`.

@@ -12,6 +12,7 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <snappy-java.version>1.1.10.12</snappy-java.version>
+    <aircompressor.version>3.17</aircompressor.version>
     <jmh.version>1.37</jmh.version>
     <junit.version>6.0.3</junit.version>
   </properties>
@@ -21,6 +22,11 @@
       <groupId>org.xerial.snappy</groupId>
       <artifactId>snappy-java</artifactId>
       <version>${snappy-java.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.airlift</groupId>
+      <artifactId>aircompressor-v3</artifactId>
+      <version>${aircompressor.version}</version>
     </dependency>
     <dependency>
       <groupId>org.openjdk.jmh</groupId>
