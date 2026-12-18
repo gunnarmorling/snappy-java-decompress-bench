@@ -34,5 +34,7 @@ for c in names:
     row = []
     for d in decs:
         v = cells.get((c, d))
-        row.append("" if v is None else f"{v[0]:.2f}" if v[1] is None else f"{v[0]:.2f} ± {v[1]:.2f}")
+        base = cells.get((c, "snappy-java"))
+        delta = "" if v is None or base is None or d == "snappy-java" else f" ({(v[0] / base[0] - 1) * 100:+.1f}%)"
+        row.append("" if v is None else (f"{v[0]:.2f}" if v[1] is None else f"{v[0]:.2f} ± {v[1]:.2f}") + delta)
     print(f"| {c} | " + " | ".join(row) + " |")

@@ -11,22 +11,24 @@ It came out of work on [Hardwood](https://github.com/hardwood-hq/hardwood), a Pa
 
 ## Results
 
-AMD Ryzen 9 9950X (Zen 5), Fedora 45 (kernel 7.3), Temurin 25.0.5, one thread, clock not pinned (boost on). GB/s of uncompressed output, JMH mean ± 99.9% error over 5 one-second iterations:
+AMD Ryzen 9 9950X (Zen 5), Fedora 45 (kernel 7.3), Temurin 25.0.5.1, clock pinned at 4.30 GHz (boost off), one thread on one core. GB/s of uncompressed output, JMH mean over 5 one-second iterations, with the change against snappy-java on the same corpus in parentheses:
 
-| corpus | snappy-java | native-gcc | native-clang | java-plain | java-vector | java-vector-roomy |
-|---|---|---|---|---|---|---|
-| midjourney | 1.29 | 2.43 | **2.88** | 2.12 | 2.28 | 2.42 |
-| taxi | 1.70 | 2.59 | **4.01** | 2.04 | 2.95 | 2.89 |
-| urls | 1.89 | 3.31 | **5.95** | 1.80 | 3.61 | 3.88 |
-| html | 4.05 | 7.59 | **9.44** | 5.48 | 5.19 | 5.22 |
-| geo | 5.16 | 11.18 | **12.67** | 6.59 | 5.86 | 6.05 |
+| corpus | snappy-java | snappy-java-gcc | snappy-java-clang | native-clang | aircompressor | java-plain | java-vector | java-vector-roomy |
+|---|---|---|---|---|---|---|---|---|
+| midjourney | 0.99 | 1.81 (+82.2%) | **2.34** (+135.5%) | **2.34** (+135.5%) | 0.78 (-21.7%) | 1.70 (+71.5%) | 1.97 (+98.2%) | 2.07 (+107.8%) |
+| taxi | 1.35 | 2.12 (+57.5%) | **3.34** (+148.1%) | 3.33 (+147.5%) | 0.90 (-32.9%) | 1.68 (+25.0%) | 2.53 (+88.1%) | 2.61 (+93.7%) |
+| urls | 1.52 | 2.49 (+64.4%) | **4.83** (+218.4%) | 4.78 (+215.1%) | 1.11 (-26.6%) | 1.39 (-8.2%) | 2.90 (+91.4%) | 3.05 (+101.0%) |
+| html | 3.15 | 6.07 (+92.7%) | **7.41** (+135.3%) | 7.32 (+132.3%) | 3.01 (-4.4%) | 4.13 (+31.0%) | 4.07 (+29.1%) | 4.25 (+34.9%) |
+| geo | 4.08 | 8.54 (+109.3%) | **10.45** (+156.2%) | 10.31 (+152.8%) | 3.82 (-6.3%) | 5.06 (+24.0%) | 4.76 (+16.7%) | 4.99 (+22.4%) |
 
-The native columns are GCC 16.2.1 and clang 23.1.6. The raw JMH output is in [results/ryzen-9950x.json](results/ryzen-9950x.json). Most error bars are below ±0.15 GB/s; the widest are snappy-java on html (±0.87) and native-gcc on geo (±0.71). Between JMH forks, individual cells moved by up to 5%.
+`snappy-java-gcc` is built with GCC 16.2.1, `snappy-java-clang` and `native-clang` with clang 23.1.6. The raw JMH output is in [results/ryzen-9950x.json](results/ryzen-9950x.json). The clang builds and the Java decoders vary by about 1% between iterations. The two GCC builds, `snappy-java` and `snappy-java-gcc`, vary by 5–20%, so their error bars reach ±10–20% of the mean: at a fixed clock, their rate of branch mispredictions changes from one second to the next (between 4 and 20 million per second for `snappy-java-gcc` on midjourney), and throughput follows it.
 
-- **The bundled snappy-java library is the slowest contender on every corpus.** The same Snappy source built with GCC 16 decodes 1.5–2.2× faster, and with clang 2.2–3.2× faster.
-- **`java-plain` is ahead of snappy-java as shipped** on every corpus except urls, but well behind the current compilers.
-- **`java-vector` is ahead of GCC 16 on taxi and urls and 6% behind it on midjourney,** but at 0.46–0.79× of clang. On the text-like test files (html, geo), `java-plain` is faster.
-- **Decoding into a destination with room for the input (`-roomy`) saves the final copy:** 6–7% on midjourney and urls, little on html and geo. On taxi it saves nothing, because each of its 3,604 pages gets its own destination array here.
+- **snappy-java's bundled library is slower than every other native build.** Rebuilt from the same sources with GCC 16, snappy-java decodes 1.6–2.1× faster; with clang 23, 2.4–3.2× faster.
+- **Calling the same machine code through FFM is not faster than through snappy-java's JNI wrapper:** `native-clang` is within 1.3% of `snappy-java-clang` on every corpus, inside the error bars. Both hand the heap arrays to native code without copying (JNI through `GetPrimitiveArrayCritical`, FFM through `Linker.Option.critical`), and each call decodes a whole page: on midjourney both run the same number of instructions and cycles per operation, within 0.3%.
+- **aircompressor's pure-Java decoder is the slowest contender:** 22–33% behind snappy-java as shipped on midjourney, taxi and urls, 4–6% on html and geo.
+- **`java-plain` is ahead of snappy-java as shipped** on every corpus except urls (−8%), but behind both rebuilds.
+- **`java-vector` is ahead of the GCC 16 rebuild on midjourney, taxi and urls** (9%, 19% and 17%), and well behind it on html and geo; against the clang rebuild it reaches 0.46–0.84×. On the text-like test files (html, geo), `java-plain` is faster.
+- **Decoding into a destination with room for the input (`-roomy`) saves the final copy:** 3–5% on every corpus.
 
 ## Contenders
 
@@ -70,7 +72,7 @@ native/build.sh                                    # optional, Linux x86-64: the
 ./run.sh                                           # about 7 minutes for all 40 combinations
 ```
 
-- **`run.sh`** runs every decompressor available (the rebuilt and native ones only once built) on every corpus that exists, then prints the table above from `results.json`. Extra arguments go to JMH: `./run.sh -p corpus=taxi,urls`, `./run.sh -p decompressor=java-vector -p vectorWidth=32`, `./run.sh -prof perfnorm`.
+- **`run.sh`** runs every decompressor available (the rebuilt and native ones only once built) on every corpus that exists, then prints the table above from `results.json`. Extra arguments go to JMH: `./run.sh -p corpus=taxi,urls`, `./run.sh -p decompressor=java-vector -p vectorWidth=32`, `./run.sh -prof perfnorm`. It doesn't pin anything itself: the table above was measured with the clock pinned to 4.30 GHz and `taskset -c 4 ./run.sh`, which keeps the benchmark on one core.
 - **`native/build.sh`** compiles in a Fedora 45 container, against glibc and a C++ runtime it extracts from the manylinux2014 image (`dockcross/manylinux2014-x64`, pinned). Linux x86-64 only; elsewhere, `run.sh` runs the contenders that need no native build.
 - **`./mvnw test`** runs the fuzz test: 1,500 random blocks of five kinds, plus 30,000 corrupted or truncated ones, against snappy-java. Before timing anything, the benchmark itself checks every decompressor's output against snappy-java's, or against `java-plain`'s for the rebuilt-library contenders: one JVM can load only one snappy-java library.
 
