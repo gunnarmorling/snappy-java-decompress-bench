@@ -55,14 +55,14 @@ Literals and copies must come from the same array for that select to work, so th
 | corpus | blocks | uncompressed | what |
 |---|---|---|---|
 | midjourney | 27 | 23.7 MiB | the INT64 column `size` of three files of the Hugging Face dataset [vivym/midjourney-messages](https://huggingface.co/datasets/vivym/midjourney-messages), as published (Snappy pages written by PyArrow). Almost every element is a 1–3-byte literal followed by a 5–7-byte copy |
-| taxi | 3,604 | 87.1 MiB | every page of the [NYC TLC](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) yellow-taxi file for January 2025, rewritten as Snappy by PyArrow 24.0.0. Short literals and copies in an irregular order |
+| taxi | 3,604 | 87.1 MiB | every page of the [NYC TLC](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) yellow-taxi file for January 2025, rewritten as Snappy by PyArrow 26.0.1. Short literals and copies in an irregular order |
 | urls, html, geo | 1 each | 0.7, 0.1, 0.1 MiB | Snappy's own [`testdata`](https://github.com/google/snappy/tree/1.1.10/testdata) files `urls.10K`, `html` and `geo.protodata`, compressed with snappy-java |
 
 Nothing is checked in. `fixtures/fetch.sh` downloads the source files (about 530 MB) and checks their SHA-256 against the ones measured here.
 
 ## Running it
 
-Prerequisites: JDK 25 (`java` on the `PATH`), Python 3.10–3.14 (PyArrow 24.0.0 has no wheels for later versions), and Podman or Docker for the native builds.
+Prerequisites: JDK 25 (`java` on the `PATH`), Python 3.11–3.15 (the versions PyArrow 26.0.1 has wheels for), and Podman or Docker for the native builds.
 
 ```sh
 fixtures/fetch.sh                                  # or: fixtures/fetch.sh testdata   (1 MB only)

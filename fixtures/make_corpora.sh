@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Turns fixtures/data into the corpora the benchmark reads (corpora/<name>/*.snappy + manifest.txt):
 #   midjourney  the 27 Snappy pages of the INT64 column `size` in the three Hugging Face files, as written
-#   taxi        every page of the January 2025 taxi file, rewritten as Snappy by PyArrow 24.0.0
+#   taxi        every page of the January 2025 taxi file, rewritten as Snappy by PyArrow 26.0.1
 #   urls, html, geo   Snappy's test files, each compressed with snappy-java as one block
 # Needs python3; the taxi corpus also needs PyArrow (pip install -r fixtures/requirements.txt), the
 # test-file corpora the built benchmark jar (./mvnw package).
@@ -26,8 +26,8 @@ for w in "${want[@]}"; do
       $PY -I - $D/taxi/yellow_tripdata_2025-01.parquet $D/taxi/yellow_tripdata_2025-01-snappy.parquet <<'PY'
 import sys
 import pyarrow, pyarrow.parquet as pq
-if pyarrow.__version__ != "24.0.0":
-    print(f"note: PyArrow {pyarrow.__version__}; the published taxi numbers used 24.0.0", file=sys.stderr)
+if pyarrow.__version__ != "26.0.1":
+    print(f"note: PyArrow {pyarrow.__version__}; the published taxi numbers are for the pages 26.0.1 writes", file=sys.stderr)
 pq.write_table(pq.read_table(sys.argv[1]), sys.argv[2], compression="snappy")
 PY
       rm -rf $C/taxi && mkdir -p $C/taxi
